@@ -55,15 +55,15 @@ jobs:
           #box{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px}
           #box>div{background:var(--card);border-radius:12px;padding:16px;width:100%;max-width:400px}
           </style></head><body>
-          <h1>📕 আমার দোকান</h1><main id="m"></main>
+          <h1>📕 আমার দোকান</h1><main id="m">অ্যাপ চালু হয়নি। এই স্ক্রিনের ছবি পাঠান।</main><script>onerror=function(m,s,l){document.getElementById('m').textContent='ত্রুটি: '+m+' (লাইন '+l+')'}</script>
           <nav><button onclick="go('home')">🏠 হোম</button><button onclick="go('goods')">📦 পণ্য</button><button onclick="go('report')">📊 রিপোর্ট</button><button onclick="go('backup')">💾 ব্যাকআপ</button></nav>
           <div id="box"><div></div></div>
           <script>
           const K='baki-v1',$=s=>document.querySelector(s);
-          let D={c:[],p:.map((n,i)=>({id:'p'+i,n,r:[10,10,5,20,10,25,15][i]})),t:[]},locked=false,view='home',cid,cart={},edit;
+          let D={c:[],p:['চা','পান','বিস্কুট','সিগারেট','কলা','সেভেন আপ','পানি'].map((n,i)=>({id:'p'+i,n,r:[10,10,5,20,10,25,15][i]})),t:[]},locked=false,view='home',cid,cart={},edit;
           try{const s=localStorage.getItem(K);if(s)D=JSON.parse(s)}catch(e){locked=true}
           function save(){try{if(locked)throw 0;localStorage.setItem(K,JSON.stringify(D))}catch(e){msg('সতর্কতা: হিসাব ফোনে সংরক্ষণ হচ্ছে না!')}}
-          const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+          const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
           const num=v=>Number(String(v).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)));
           const tk=n=>'৳'+(Math.round(n*100)/100).toLocaleString('en-IN');
           const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
