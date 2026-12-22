@@ -50,7 +50,7 @@ jobs:
           .row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
           .item{display:flex;justify-content:space-between;gap:8px;padding:12px 4px;border-bottom:1px solid var(--line)}
           .red{color:var(--red);font-weight:700}.green{color:var(--green);font-weight:700}
-          .big{font-size:40px}input{font-size:22px;font-weight:700}.red,.green{font-size:21px}.red.big{font-size:40px}
+          .row.s>:first-child{flex:2}.big{font-size:40px}input{font-size:22px;font-weight:700}.red,.green{font-size:21px}.red.big{font-size:40px}
           nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
           #box{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px}
           #box>div{background:var(--card);border-radius:12px;padding:16px;width:100%;max-width:400px}
@@ -92,9 +92,9 @@ jobs:
           <div class="item"><span>মোট বাকি নিয়েছে ${tk(sum(a,'s'))}</span><span class="green">মোট জমা ${tk(sum(a,'p'))}</span></div>
           <div class="row"><button class="main" onclick="sale()">🛒 বাকি দিন</button><button onclick="pay()">💵 টাকা জমা</button></div><h2>ইতিহাস</h2>`+
           (a.slice().reverse().map(t=>`<div class="item"><div><small>${new Date(t.ts).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',hour12:true})}</small><br>${t.type=='p'?'টাকা জমা':t.items.map(i=>esc(i.n)+' '+i.q+'টি').join(', ')}</div><div><span class="${t.type=='p'?'green':'red'}">${tk(t.amt)}</span><div class="row"><button aria-label="সংশোধন" onclick="fix('${t.id}')">✏️</button><button aria-label="মুছুন" onclick="del('t','${t.id}')">🗑️</button></div></div></div>`).join('')||'<p>এখনো কোনো লেনদেন নেই।</p>')}
-          if(view=='sale'){h=`<h2>${esc(c.n)}: কী কী নিল?</h2><small>পরিমাণ দিন। দরকার হলে দাম বদলান।</small><div class="row"><b>পণ্য</b><b>দাম</b><b>পরিমাণ</b></div>`+
-          Object.entries(cart).map(([k,i])=>`<div class="row"><span>${esc(i.n)}</span><input inputmode="decimal" value="${i.r}" oninput="cart['${k}'].r=num(this.value);total()"><input inputmode="decimal" value="${i.q||''}" placeholder="0" oninput="cart['${k}'].q=num(this.value);total()"></div>`).join('')+
-          `<button onclick="newP()">➕ নতুন পণ্য যোগ করুন</button><h2>মোট: <span id="sum" class="red"></span></h2><button class="main" onclick="saveSale()">সংরক্ষণ করুন</button><button onclick="go('cust')">বাতিল</button>`}
+          if(view=='sale'){h=`<h2>${esc(c.n)}: কী কী নিল?</h2><small>পণ্যের নাম, কয়টি আর একটির দাম লিখুন।</small><div class="row s"><b>নাম</b><b>কয়টি</b><b>দাম ৳</b></div>`+
+          Object.entries(cart).map(([k,i])=>`<div class="row s"><input aria-label="নাম" placeholder="যেমন: পান" value="${esc(i.n)}" oninput="cart['${k}'].n=this.value"><input aria-label="কয়টি" inputmode="decimal" value="${i.q}" oninput="cart['${k}'].q=num(this.value);total()"><input aria-label="দাম" inputmode="decimal" value="${i.r}" oninput="cart['${k}'].r=num(this.value);total()"></div>`).join('')+
+          `<button onclick="addRow()">➕ আরেকটি পণ্য লিখুন</button><h2>মোট: <span id="sum" class="red"></span></h2><button class="main" onclick="saveSale()">সংরক্ষণ করুন</button><button onclick="go('cust')">বাতিল</button>`}
           if(view=='goods'){const o=D.p.find(p=>p.id==edit)||{};
           h=`<h2>${o.id?'পণ্য সম্পাদনা':'নতুন পণ্য'}</h2>${inp('n','পণ্যের নাম',o.n)}${inp('r','দাম (৳)',o.r,'inputmode="decimal"')}<button class="main" onclick="addP()">সংরক্ষণ করুন</button>`+
           D.p.map(p=>`<div class="row item"><span>${esc(p.n)}</span><b>${tk(p.r)}</b><button aria-label="সম্পাদনা" onclick="edit='${p.id}';go('goods')">✏️</button><button aria-label="মুছুন" onclick="del('p','${p.id}')">🗑️</button></div>`).join('')}
@@ -104,12 +104,14 @@ jobs:
           function list(q){$('#l').innerHTML=D.c.filter(c=>c.n.toLowerCase().includes(q.toLowerCase())).map(c=>`<div class="item" role="button" tabindex="0" onclick="go('cust','${c.id}')"><b>${esc(c.n)}</b><span class="red">${tk(due(of(c.id)))}</span></div>`).join('')||'<p>কোনো কাস্টমার পাওয়া যায়নি।</p>'}
           function addC(){const n=$('#n').value.trim();if(!n)return msg('নাম লিখুন।');const o={n,ph:$('#ph').value,a:$('#a').value};if(view=='cedit'){Object.assign(D.c.find(c=>c.id==cid),o);save();go('cust')}else{D.c.push({id:id(),...o});save();go('home')}}
           function addP(){const n=$('#n').value.trim(),r=num($('#r').value);if(!n||!(r>0))return msg('নাম ও সঠিক দাম দিন।');const o=D.p.find(p=>p.id==edit);o?Object.assign(o,{n,r}):D.p.push({id:id(),n,r});edit=null;save();render()}
-          function sale(t){edit=t?t.id:null;cart={};D.p.forEach(p=>cart[p.id]={n:p.n,r:p.r,q:0});if(t)t.items.forEach(i=>cart[i.k]={...i});go('sale')}
-          const items=()=>Object.entries(cart).filter(([,i])=>i.q>0&&i.r>=0).map(([k,i])=>({...i,k}));
-          const amount=()=>items().reduce((s,i)=>s+i.q*i.r,0);
+          function sale(t){edit=t?t.id:null;cart={};(t?t.items:[{n:'',q:1,r:''}]).forEach(i=>cart[id()]={n:i.n,q:i.q,r:i.r});go('sale')}
+          function addRow(){cart[id()]={n:'',q:1,r:''};render()}
+          const full=i=>i.n.trim()&&i.q>0&&i.r>0;
+          const items=()=>Object.entries(cart).filter(([,i])=>full(i)).map(([k,i])=>({...i,n:i.n.trim(),k}));
+          const amount=()=>Object.values(cart).reduce((s,i)=>s+(i.q*i.r||0),0);
           function total(){$('#sum').textContent=tk(amount())}
           function put(o){const t=D.t.find(t=>t.id==edit);t?Object.assign(t,o):D.t.push({id:id(),cid,ts:Date.now(),...o});edit=null;save();go('cust')}
-          function saveSale(){const a=amount();if(!(a>0))return msg('অন্তত একটি পণ্যের পরিমাণ দিন।');put({type:'s',amt:a,items:items()})}
+          function saveSale(){if(Object.values(cart).some(i=>(i.n.trim()||i.r)&&!full(i)))return msg('প্রতিটি লাইনে নাম, কয়টি আর দাম লিখুন।');const a=amount();if(!(a>0))return msg('অন্তত একটি পণ্য লিখুন।');put({type:'s',amt:a,items:items()})}
           function pay(t){edit=t?t.id:null;const before=due(of(cid));msg(`${t?'জমা সংশোধন':'বর্তমান বাকি: '+tk(before)}<input id="pa" inputmode="decimal" placeholder="জমার টাকা" value="${t?t.amt:''}">`,()=>{const a=num($('#pa').value);if(!(a>0))return msg('সঠিক টাকার পরিমাণ দিন।');put({type:'p',amt:a});if(!t)msg(`আগের বাকি: ${tk(before)}<br>জমা: ${tk(a)}<br>বর্তমান বাকি: ${tk(before-a)}`)})}
           function fix(i){const t=D.t.find(t=>t.id==i);t.type=='p'?pay(t):sale(t)}
           function del(k,i){msg('আপনি কি নিশ্চিতভাবে মুছতে চান?',()=>{D[k]=D[k].filter(x=>x.id!=i);save();render()})}
