@@ -80,7 +80,8 @@ jobs:
           let h='';const c=D.c.find(x=>x.id==cid);
           if(view=='home'){
           h=`<div>মোট বাকি</div><div class="big red">${tk(D.c.reduce((s,c)=>s+due(of(c.id)),0))}</div>
-          <div class="item"><span>কাস্টমার: ${D.c.length} জন</span><span>আজ জমা: <b class="green">${tk(sum(D.t.filter(t=>day(t.ts)==day(Date.now())),'p'))}</b></span></div>
+          <div class="item"><span>কাস্টমার: ${D.c.length} জন</span></div>
+          <div class="item"><span>আজকের বাকি: <b class="red">${tk(sum(D.t.filter(t=>day(t.ts)==day(Date.now())),'s'))}</b></span><span>আজ জমা: <b class="green">${tk(sum(D.t.filter(t=>day(t.ts)==day(Date.now())),'p'))}</b></span></div>
           <button class="main" onclick="go('new')">➕ নতুন কাস্টমার যোগ করুন</button>
           <input placeholder="🔍 নাম দিয়ে খুঁজুন" oninput="list(this.value)"><div id="l"></div>`}
           if(view=='new'||view=='cedit'){const o=view=='cedit'?c:{};
