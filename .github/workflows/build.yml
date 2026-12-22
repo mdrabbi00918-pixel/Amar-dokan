@@ -1,0 +1,182 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.9'
+      - name: Keep one signing key
+        run: |
+          if [ ! -f app.keystore ]; then
+            keytool -genkeypair -keystore app.keystore -storepass android -keypass android -alias key -keyalg RSA -validity 10000 -dname "CN=Baki Hisab"
+            git config user.name github-actions
+            git config user.email github-actions@github.com
+            git add app.keystore
+            git commit -m "Add signing key"
+            git push
+          fi
+      - name: Make Android project
+        run: |
+          mkdir -p app/src/main/assets app/src/main/java/com/dokan/baki
+          cat > app/src/main/assets/index.html <<'APP_HTML'
+          <!doctype html>
+          <html lang="bn"><head><meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+          <title>আমার দোকান</title>
+          <meta name="claude:search" content="দোকানের বাকির খাতা। কাস্টমার, পণ্য, বাকি ও জমার হিসাব রাখা এবং রিপোর্ট দেখা যায়। লাল হালখাতার ধাঁচের বাংলা অ্যাপ।">
+          <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+          <style>
+          :root{--bg:#f3f6f4;--card:#fff;--ink:#17231f;--line:#cfdad4;--red:#a3172f;--green:#0d6b48;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+          @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101815;--card:#19241f;--ink:#e8f0ec;--line:#34453d;--red:#ff8294;--green:#62d2a4;color-scheme:dark}}
+          :root[data-theme=dark]{--bg:#101815;--card:#19241f;--ink:#e8f0ec;--line:#34453d;--red:#ff8294;--green:#62d2a4;color-scheme:dark}
+          *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 'Hind Siliguri',sans-serif}
+          main{max-width:600px;margin:auto;padding:12px 12px 90px}
+          h1{font-size:22px;background:#8f1228;color:#fff;margin:0;padding:12px 16px;border-bottom:5px double #f2d27a}
+          h2{margin:8px 0}
+          input,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;width:100%;margin:4px 0}
+          button{font-weight:600;min-height:48px}.main{background:#0d6b48;color:#fff}
+          .row{display:flex;gap:8px;align-items:center}.row>*{flex:1;min-width:0}
+          .item{display:flex;justify-content:space-between;gap:8px;padding:12px 4px;border-bottom:1px solid var(--line)}
+          .red{color:var(--red);font-weight:700}.green{color:var(--green);font-weight:700}
+          .big{font-size:40px}input{font-size:22px;font-weight:700}.red,.green{font-size:21px}.red.big{font-size:40px}
+          nav{position:fixed;bottom:0;left:0;right:0;display:flex;gap:4px;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line)}
+          #box{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:16px}
+          #box>div{background:var(--card);border-radius:12px;padding:16px;width:100%;max-width:400px}
+          </style></head><body>
+          <h1>📕 আমার দোকান</h1><main id="m"></main>
+          <nav><button onclick="go('home')">🏠 হোম</button><button onclick="go('goods')">📦 পণ্য</button><button onclick="go('report')">📊 রিপোর্ট</button><button onclick="go('backup')">💾 ব্যাকআপ</button></nav>
+          <div id="box"><div></div></div>
+          <script>
+          const K='baki-v1',$=s=>document.querySelector(s);
+          let D={c:[],p:['চা','পান','বিস্কুট','সিগারেট','কলা','সেভেন আপ','পানি'].map((n,i)=>({id:'p'+i,n,r:[10,10,5,20,10,25,15][i]})),t:[]},locked=false,view='home',cid,cart={},edit;
+          try{const s=localStorage.getItem(K);if(s)D=JSON.parse(s)}catch(e){locked=true}
+          function save(){try{if(locked)throw 0;localStorage.setItem(K,JSON.stringify(D))}catch(e){msg('সতর্কতা: হিসাব ফোনে সংরক্ষণ হচ্ছে না!')}}
+          const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+          const num=v=>Number(String(v).replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)));
+          const tk=n=>'৳'+(Math.round(n*100)/100).toLocaleString('en-IN');
+          const id=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+          const day=ts=>{const d=new Date(ts);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+          const sum=(a,type)=>a.filter(t=>t.type==type).reduce((s,t)=>s+t.amt,0);
+          const of=c=>D.t.filter(t=>t.cid==c);
+          const due=a=>sum(a,'s')-sum(a,'p');
+          function go(v,c){view=v;if(c)cid=c;render();scrollTo(0,0)}
+          function newP(){msg('নতুন পণ্য<input id="pn" placeholder="পণ্যের নাম"><input id="pr" inputmode="decimal" placeholder="দাম (৳)">',()=>{const n=$('#pn').value.trim(),r=num($('#pr').value);if(!n||!(r>0))return msg('নাম ও সঠিক দাম দিন।');const k=id();D.p.push({id:k,n,r});cart[k]={n,r,q:0};save();render()},'যোগ করুন','বাতিল')}
+          function msg(h,ok,y='হ্যাঁ',no='না'){const b=$('#box>div');b.innerHTML=`<p>${h}</p><div class="row"><button id="no">${ok?no:'ঠিক আছে'}</button>${ok?'<button class="main" id="yes">${y}</button>':''}</div>`;$('#box').style.display='grid';$('#no').onclick=close;if(ok)$('#yes').onclick=()=>{close();ok()}}
+          function close(){$('#box').style.display='none'}
+          const inp=(i,l,v='',x='')=>`<label>${l}<input id="${i}" value="${esc(v)}" ${x}></label>`;
+          function render(){
+          let h='';const c=D.c.find(x=>x.id==cid);
+          if(view=='home'){
+          h=`<div>মোট বাকি</div><div class="big red">${tk(D.c.reduce((s,c)=>s+due(of(c.id)),0))}</div>
+          <div class="item"><span>কাস্টমার: ${D.c.length} জন</span><span>আজ জমা: <b class="green">${tk(sum(D.t.filter(t=>day(t.ts)==day(Date.now())),'p'))}</b></span></div>
+          <button class="main" onclick="go('new')">➕ নতুন কাস্টমার যোগ করুন</button>
+          <input placeholder="🔍 নাম দিয়ে খুঁজুন" oninput="list(this.value)"><div id="l"></div>`}
+          if(view=='new'||view=='cedit'){const o=view=='cedit'?c:{};
+          h=`<h2>কাস্টমারের তথ্য</h2>${inp('n','নাম',o.n)}${inp('ph','মোবাইল নম্বর',o.ph,'inputmode="tel"')}${inp('a','ঠিকানা (ঐচ্ছিক)',o.a)}<button class="main" onclick="addC()">সংরক্ষণ করুন</button>`}
+          if(view=='cust'){const a=of(c.id);
+          h=`<h2>${esc(c.n)}</h2><div>📞 ${esc(c.ph)} ${esc(c.a)}</div><button onclick="go('cedit')">✏️ তথ্য সংশোধন</button>
+          <div>বর্তমান বাকি</div><div class="big red">${tk(due(a))}</div>
+          <div class="item"><span>মোট বাকি নিয়েছে ${tk(sum(a,'s'))}</span><span class="green">মোট জমা ${tk(sum(a,'p'))}</span></div>
+          <div class="row"><button class="main" onclick="sale()">🛒 বাকি দিন</button><button onclick="pay()">💵 টাকা জমা</button></div><h2>ইতিহাস</h2>`+
+          (a.slice().reverse().map(t=>`<div class="item"><div><small>${new Date(t.ts).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short',hour12:true})}</small><br>${t.type=='p'?'টাকা জমা':t.items.map(i=>esc(i.n)+' '+i.q+'টি').join(', ')}</div><div><span class="${t.type=='p'?'green':'red'}">${tk(t.amt)}</span><div class="row"><button aria-label="সংশোধন" onclick="fix('${t.id}')">✏️</button><button aria-label="মুছুন" onclick="del('t','${t.id}')">🗑️</button></div></div></div>`).join('')||'<p>এখনো কোনো লেনদেন নেই।</p>')}
+          if(view=='sale'){h=`<h2>${esc(c.n)}: কী কী নিল?</h2><small>পরিমাণ দিন। দরকার হলে দাম বদলান।</small><div class="row"><b>পণ্য</b><b>দাম</b><b>পরিমাণ</b></div>`+
+          Object.entries(cart).map(([k,i])=>`<div class="row"><span>${esc(i.n)}</span><input inputmode="decimal" value="${i.r}" oninput="cart['${k}'].r=num(this.value);total()"><input inputmode="decimal" value="${i.q||''}" placeholder="0" oninput="cart['${k}'].q=num(this.value);total()"></div>`).join('')+
+          `<button onclick="newP()">➕ নতুন পণ্য যোগ করুন</button><h2>মোট: <span id="sum" class="red"></span></h2><button class="main" onclick="saveSale()">সংরক্ষণ করুন</button><button onclick="go('cust')">বাতিল</button>`}
+          if(view=='goods'){const o=D.p.find(p=>p.id==edit)||{};
+          h=`<h2>${o.id?'পণ্য সম্পাদনা':'নতুন পণ্য'}</h2>${inp('n','পণ্যের নাম',o.n)}${inp('r','দাম (৳)',o.r,'inputmode="decimal"')}<button class="main" onclick="addP()">সংরক্ষণ করুন</button>`+
+          D.p.map(p=>`<div class="row item"><span>${esc(p.n)}</span><b>${tk(p.r)}</b><button aria-label="সম্পাদনা" onclick="edit='${p.id}';go('goods')">✏️</button><button aria-label="মুছুন" onclick="del('p','${p.id}')">🗑️</button></div>`).join('')}
+          if(view=='report'){h=`<h2>রিপোর্ট</h2>${inp('d','দিন',day(Date.now()),'type="date" onchange="rep()"')}${inp('mo','মাস',day(Date.now()).slice(0,7),'type="month" onchange="rep()"')}<div id="rep"></div>`}
+          if(view=='backup'){h=`<h2>ব্যাকআপ, রিস্টোর ও এক্সপোর্ট</h2><button class="main" onclick="out(JSON.stringify(D))">ব্যাকআপ কপি করুন</button><button onclick="csv()">তালিকা এক্সপোর্ট (Excel/Sheets)</button><textarea id="x" rows="7" placeholder="রিস্টোর করতে ব্যাকআপ লেখা এখানে পেস্ট করুন"></textarea><button onclick="restore()">রিস্টোর করুন</button>`}
+          $('#m').innerHTML=h;if(view=='home')list('');if(view=='sale')total();if(view=='report')rep()}
+          function list(q){$('#l').innerHTML=D.c.filter(c=>c.n.toLowerCase().includes(q.toLowerCase())).map(c=>`<div class="item" role="button" tabindex="0" onclick="go('cust','${c.id}')"><b>${esc(c.n)}</b><span class="red">${tk(due(of(c.id)))}</span></div>`).join('')||'<p>কোনো কাস্টমার পাওয়া যায়নি।</p>'}
+          function addC(){const n=$('#n').value.trim();if(!n)return msg('নাম লিখুন।');const o={n,ph:$('#ph').value,a:$('#a').value};if(view=='cedit'){Object.assign(D.c.find(c=>c.id==cid),o);save();go('cust')}else{D.c.push({id:id(),...o});save();go('home')}}
+          function addP(){const n=$('#n').value.trim(),r=num($('#r').value);if(!n||!(r>0))return msg('নাম ও সঠিক দাম দিন।');const o=D.p.find(p=>p.id==edit);o?Object.assign(o,{n,r}):D.p.push({id:id(),n,r});edit=null;save();render()}
+          function sale(t){edit=t?t.id:null;cart={};D.p.forEach(p=>cart[p.id]={n:p.n,r:p.r,q:0});if(t)t.items.forEach(i=>cart[i.k]={...i});go('sale')}
+          const items=()=>Object.entries(cart).filter(([,i])=>i.q>0&&i.r>=0).map(([k,i])=>({...i,k}));
+          const amount=()=>items().reduce((s,i)=>s+i.q*i.r,0);
+          function total(){$('#sum').textContent=tk(amount())}
+          function put(o){const t=D.t.find(t=>t.id==edit);t?Object.assign(t,o):D.t.push({id:id(),cid,ts:Date.now(),...o});edit=null;save();go('cust')}
+          function saveSale(){const a=amount();if(!(a>0))return msg('অন্তত একটি পণ্যের পরিমাণ দিন।');put({type:'s',amt:a,items:items()})}
+          function pay(t){edit=t?t.id:null;const before=due(of(cid));msg(`${t?'জমা সংশোধন':'বর্তমান বাকি: '+tk(before)}<input id="pa" inputmode="decimal" placeholder="জমার টাকা" value="${t?t.amt:''}">`,()=>{const a=num($('#pa').value);if(!(a>0))return msg('সঠিক টাকার পরিমাণ দিন।');put({type:'p',amt:a});if(!t)msg(`আগের বাকি: ${tk(before)}<br>জমা: ${tk(a)}<br>বর্তমান বাকি: ${tk(before-a)}`)})}
+          function fix(i){const t=D.t.find(t=>t.id==i);t.type=='p'?pay(t):sale(t)}
+          function del(k,i){msg('আপনি কি নিশ্চিতভাবে মুছতে চান?',()=>{D[k]=D[k].filter(x=>x.id!=i);save();render()})}
+          function rep(){const f=(l,a)=>`<div class="item"><b>${l}</b><span><span class="red">বাকি ${tk(sum(a,'s'))}</span><br><span class="green">জমা ${tk(sum(a,'p'))}</span></span></div>`;
+          $('#rep').innerHTML=f('দৈনিক',D.t.filter(t=>day(t.ts)==$('#d').value))+f('মাসিক',D.t.filter(t=>day(t.ts).startsWith($('#mo').value)))+`<h2>সব কাস্টমারের মোট বাকি: <span class="red">${tk(due(D.t))}</span></h2>`}
+          function out(s){const x=$('#x');x.value=s;x.select();const no=()=>msg('লেখাটি নিজে কপি করে রাখুন।');navigator.clipboard?navigator.clipboard.writeText(s).then(()=>msg('কপি হয়েছে। নিরাপদ জায়গায় পেস্ট করে রাখুন।'),no):no()}
+          function csv(){const q=s=>'"'+String(s).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';out(['নাম\tমোবাইল\tবাকি'].concat(D.c.map(c=>[q(c.n),q(c.ph),due(of(c.id))].join('\t'))).join('\n'))}
+          function restore(){try{const n=JSON.parse($('#x').value);if(![n.c,n.p,n.t].every(Array.isArray))throw 0;msg('এখনকার সব হিসাব মুছে ব্যাকআপের হিসাব বসবে। করবেন?',()=>{D=n;locked=false;save();go('home')})}catch(e){msg('ব্যাকআপ লেখাটি সঠিক নয়।')}}
+          render();if(locked)msg('আগের হিসাব পড়া যায়নি। নতুন কিছু লিখবেন না; ব্যাকআপ থেকে রিস্টোর করুন।');
+          </script></body></html>
+          APP_HTML
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.5.2' }
+          android {
+              namespace 'com.dokan.baki'
+              compileSdk 34
+              defaultConfig {
+                  applicationId 'com.dokan.baki'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+                  versionName '1.0'
+              }
+              signingConfigs {
+                  debug {
+                      storeFile rootProject.file('app.keystore')
+                      storePassword 'android'
+                      keyAlias 'key'
+                      keyPassword 'android'
+                  }
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="আমার দোকান" android:theme="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/dokan/baki/MainActivity.java <<'EOF'
+          package com.dokan.baki;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  WebView w = new WebView(this);
+                  w.getSettings().setJavaScriptEnabled(true);
+                  w.getSettings().setDomStorageEnabled(true);
+                  w.loadUrl("file:///android_asset/index.html");
+                  setContentView(w);
+              }
+          }
+          EOF
+      - run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v6
+        with:
+          name: baki-hisab-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
